@@ -1,0 +1,89 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Tournament;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+
+class TournamentController extends Controller
+{
+    public function index(): View
+    {
+        return view('admin.tournaments.index', [
+            'tournaments' => Tournament::with(['registrations.team'])->withCount('registrations')->latest()->paginate(15),
+        ]);
+    }
+
+    public function create(): View
+    {
+        return view('admin.tournaments.form', ['tournament' => new Tournament]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $this->validated($request);
+        $data['slug'] = $this->uniqueSlug($data['name']);
+        Tournament::create($data);
+
+        return redirect()->route('admin.tournaments.index')->with('status', 'Turnamen berhasil dibuat.');
+    }
+
+    public function edit(Tournament $tournament): View
+    {
+        return view('admin.tournaments.form', compact('tournament'));
+    }
+
+    public function update(Request $request, Tournament $tournament): RedirectResponse
+    {
+        $data = $this->validated($request);
+        if ($data['require_licensed_team'] && $tournament->registrations()
+            ->where('status', 'approved')
+            ->whereHas('team', fn ($query) => $query->where('license_status', '!=', 'licensed'))
+            ->exists()) {
+            return back()->withErrors([
+                'require_licensed_team' => 'Ada peserta yang disetujui tetapi belum berlisensi; tinjau pendaftaran tersebut lebih dahulu.',
+            ])->withInput();
+        }
+        $data['slug'] = $this->uniqueSlug($data['name'], $tournament->id);
+        $tournament->update($data);
+
+        return redirect()->route('admin.tournaments.index')->with('status', 'Turnamen berhasil diperbarui.');
+    }
+
+    public function destroy(Tournament $tournament): RedirectResponse
+    {
+        $tournament->delete();
+
+        return back()->with('status', 'Turnamen berhasil dihapus.');
+    }
+
+    private function validated(Request $request): array
+    {
+        return $request->validate([
+            'name' => ['required', 'string', 'max:160'],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'sport_type' => ['required', 'in:futsal,football'],
+            'format' => ['required', 'in:league,knockout'],
+            'require_licensed_team' => ['sometimes', 'boolean'],
+            'status' => ['required', 'in:upcoming,ongoing,completed'],
+            'starts_at' => ['nullable', 'date'],
+            'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
+        ]) + ['require_licensed_team' => $request->boolean('require_licensed_team')];
+    }
+
+    private function uniqueSlug(string $name, ?int $ignoreId = null): string
+    {
+        $base = Str::slug($name) ?: 'turnamen';
+        $slug = $base;
+        $suffix = 1;
+        while (Tournament::where('slug', $slug)->when($ignoreId, fn ($query) => $query->whereKeyNot($ignoreId))->exists()) {
+            $slug = $base.'-'.$suffix++;
+        }
+
+        return $slug;
+    }
+}

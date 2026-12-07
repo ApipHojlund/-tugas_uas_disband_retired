@@ -6,4 +6,25 @@
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+    --color-arena-50: #eff8ff;
+    --color-arena-100: #dbeeff;
+    --color-arena-200: #b9e0ff;
+    --color-arena-300: #83caff;
+    --color-arena-400: #45acff;
+    --color-arena-500: #1687f5;
+    --color-arena-600: #0867d6;
+    --color-arena-700: #0952ad;
+    --color-arena-800: #10488f;
+    --color-arena-900: #153f76;
+    --color-arena-950: #102747;
+}
+
+.stadium-pattern {
+    background-image:
+        radial-gradient(ellipse at 74% 48%, transparent 0 22%, rgb(255 255 255 / 0.1) 22.2% 22.5%, transparent 22.7%),
+        radial-gradient(circle at 74% 48%, transparent 0 10%, rgb(255 255 255 / 0.1) 10.2% 10.5%, transparent 10.7%),
+        linear-gradient(90deg, transparent 73.8%, rgb(255 255 255 / 0.1) 74% 74.2%, transparent 74.4%),
+        linear-gradient(115deg, #102747 0%, #10488f 56%, #0867d6 100%);
+    background-position: center;
+    background-size: 100% 100%;
 }

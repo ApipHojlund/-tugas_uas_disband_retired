@@ -1,58 +1,62 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Arena — Manajemen Turnamen
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplikasi Laravel untuk pencatatan turnamen futsal dan sepak bola: direktori tim/pemain, pengajuan lisensi, pendaftaran peserta, jadwal, skor, dan klasemen.
 
-## About Laravel
+## Arsitektur
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **Public:** `PublicController` menyajikan live score, jadwal, detail turnamen, klasemen liga/bagan gugur, top skor, serta direktori tim.
+- **Coach:** `CoachDashboardController`, `PlayerController`, dan `TournamentRegistrationController` mengelola satu tim per coach, pemain, dokumen legalitas, dan pendaftaran.
+- **Admin:** `LicenseVerificationController`, `Admin\TournamentController`, `Admin\TournamentRegistrationReviewController`, dan `Admin\MatchCenterController` mengelola lisensi, turnamen, peserta, jadwal, serta kejadian pertandingan.
+- **Akses:** `RoleMiddleware` membatasi route berdasarkan role. `TeamPolicy` memeriksa kepemilikan tim sebelum pemain/tim dikelola.
+- **Klasemen:** `StandingCalculatorService` menghitung ulang statistik dari pertandingan berstatus `finished` di dalam transaksi database. Skor diturunkan dari kejadian gol; own goal menambah skor lawan.
+- **Database:** MySQL didukung untuk deployment; test suite memakai SQLite in-memory.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Skema data
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+`users` memiliki role `coach` atau `admin`. Satu coach memiliki satu `teams` dengan cabang dan status lisensi. `players` terhubung ke tim. `tournaments` menyimpan cabang, format, dan syarat lisensi; `tournament_registrations` menyimpan status review peserta. `matches` menghubungkan turnamen dan dua tim, `match_events` mencatat gol/kartu per menit, dan `standings` menyimpan statistik klasemen yang dihitung ulang oleh service.
 
-## Learning Laravel
+Foreign key data turnamen/tim/pemain memakai cascade delete; reviewer/verifikator yang dihapus menjadi `null`.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Menjalankan aplikasi
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+1. Pastikan PHP 8.3+ (aplikasi ini memakai Laravel 13), Composer, Node.js, npm, dan MySQL tersedia.
+2. Salin `.env.example` menjadi `.env`, lalu isi `APP_KEY` dan kredensial MySQL (`DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`).
+3. Jalankan:
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+   ```sh
+   composer install
+   php artisan key:generate
+   php artisan migrate
+   npm install
+   npm run build
+   php artisan serve
+   ```
 
-## Agentic Development
+4. Daftar melalui `/register` untuk membuat akun coach. Pendaftaran publik tidak menyediakan role admin. Untuk menyiapkan admin pertama, promosikan akun yang sudah dipercaya melalui Tinker:
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+   ```sh
+   php artisan tinker
+   ```
 
-```bash
-composer require laravel/boost --dev
+   ```php
+   $user = App\Models\User::where('email', 'admin@example.com')->firstOrFail();
+   $user->forceFill(['role' => 'admin'])->save();
+   ```
 
-php artisan boost:install
+5. Login kembali sebagai admin. Pengajuan dokumen lisensi tersedia di `/admin/licenses`; file disimpan pada disk `public` dan dilayani lewat route admin terautentikasi. Jangan membuat tautan publik untuk direktori dokumen lisensi.
+
+## Aturan penting
+
+- Role baru selalu `coach`; role admin tidak dapat dipilih pada form pendaftaran.
+- Tim baru berstatus `unlicensed`. Pengajuan dokumen menjadikannya `pending`; admin dapat menyetujui menjadi `licensed` atau menolak dengan catatan wajib.
+- Turnamen yang mensyaratkan lisensi hanya menerima tim berstatus `licensed`, baik saat pendaftaran maupun saat admin menyetujui peserta.
+- Jadwal hanya dapat dibuat untuk dua tim yang sudah disetujui dan sesuai cabang olahraga turnamen.
+- Input kejadian skor dilakukan saat pertandingan live. Menyelesaikan pertandingan dan membangun ulang klasemen dilakukan atomik.
+
+## Pemeriksaan
+
+```sh
+php artisan test
+vendor/bin/pint --test app bootstrap routes database tests
+npm run build
 ```
-
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
-
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
