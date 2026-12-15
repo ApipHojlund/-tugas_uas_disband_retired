@@ -80,7 +80,18 @@
             @empty <p class="rounded-xl bg-white p-5 text-slate-500">Belum ada pertandingan.</p>@endforelse
         </div></section>
     </div>
-    <aside><section><h2 class="mb-3 text-2xl font-black">Top skor</h2><div class="rounded-2xl border border-blue-100 bg-white p-4">
+    <aside>
+    <section><h2 class="mb-3 text-2xl font-black">Penghargaan pemain</h2><div class="rounded-2xl border border-blue-100 bg-white p-4">
+        @forelse($tournament->awards as $award)
+            <article class="border-b border-slate-100 py-3 last:border-0">
+                <p class="text-xs font-bold uppercase tracking-wide text-amber-700">{{ $award->name }}</p>
+                <p class="mt-1 font-black">{{ $award->player->name }}</p>
+                <p class="text-xs text-slate-500">{{ $award->player->team->name }}</p>
+                @if($award->description)<p class="mt-2 text-sm text-slate-600">{{ $award->description }}</p>@endif
+            </article>
+        @empty <p class="text-sm text-slate-500">Belum ada penghargaan pemain.</p>@endforelse
+    </div></section>
+    <section class="mt-7"><h2 class="mb-3 text-2xl font-black">Top skor</h2><div class="rounded-2xl border border-blue-100 bg-white p-4">
         @forelse($topScorers as $scorer)<div class="flex justify-between border-b border-slate-100 py-3 last:border-0"><span>{{ $scorer->player?->name ?? 'Pemain tidak tersedia' }} <small class="block text-slate-500">{{ $scorer->team->name }}</small></span><strong>{{ $scorer->goals }} gol</strong></div>
         @empty <p class="text-sm text-slate-500">Belum ada gol tercatat.</p>@endforelse
     </div></section>

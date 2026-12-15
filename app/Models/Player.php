@@ -32,4 +32,9 @@ class Player extends Model
     {
         return $this->hasMany(MatchLineup::class);
     }
+
+    public function tournamentAwards(): HasMany
+    {
+        return $this->hasMany(TournamentAward::class);
+    }
 }

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\MatchCenterController;
+use App\Http\Controllers\Admin\TournamentAwardController;
 use App\Http\Controllers\Admin\TournamentController as AdminTournamentController;
 use App\Http\Controllers\Admin\TournamentRegistrationReviewController;
 use App\Http\Controllers\AuthController;
@@ -55,6 +56,16 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->grou
     Route::post('/licenses/{team}/reject', [LicenseVerificationController::class, 'reject'])->name('licenses.reject');
 
     Route::resource('tournaments', AdminTournamentController::class)->except('show');
+    Route::get('/tournaments/{tournament}/awards', [TournamentAwardController::class, 'index'])
+        ->name('tournaments.awards.index');
+    Route::post('/tournaments/{tournament}/awards', [TournamentAwardController::class, 'store'])
+        ->name('tournaments.awards.store');
+    Route::put('/tournaments/{tournament}/awards/{award}', [TournamentAwardController::class, 'update'])
+        ->scopeBindings()
+        ->name('tournaments.awards.update');
+    Route::delete('/tournaments/{tournament}/awards/{award}', [TournamentAwardController::class, 'destroy'])
+        ->scopeBindings()
+        ->name('tournaments.awards.destroy');
     Route::post('/registrations/{registration}/approve', [TournamentRegistrationReviewController::class, 'approve'])
         ->name('registrations.approve');
     Route::post('/registrations/{registration}/reject', [TournamentRegistrationReviewController::class, 'reject'])

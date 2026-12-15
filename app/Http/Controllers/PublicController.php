@@ -6,6 +6,7 @@ use App\Models\MatchEvent;
 use App\Models\MatchModel;
 use App\Models\Team;
 use App\Models\Tournament;
+use App\Models\TournamentAward;
 use App\Services\StandingCalculatorService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\View\View;
@@ -16,10 +17,17 @@ class PublicController extends Controller
     {
         return view('public.home', [
             'liveMatches' => MatchModel::with(['tournament', 'homeTeam', 'awayTeam'])
-                ->where('status', 'live')->latest('scheduled_at')->get(),
+                ->where('status', 'live')->latest('scheduled_at')->limit(4)->get(),
             'upcomingMatches' => MatchModel::with(['tournament', 'homeTeam', 'awayTeam'])
                 ->where('status', 'scheduled')->where('scheduled_at', '>=', now())
                 ->orderBy('scheduled_at')->limit(8)->get(),
+            'recentResults' => MatchModel::with(['tournament', 'homeTeam', 'awayTeam'])
+                ->where('status', 'finished')->latest('scheduled_at')->limit(6)->get(),
+            'recentAwards' => TournamentAward::query()
+                ->with(['tournament:id,name,slug', 'player:id,name,team_id', 'player.team:id,name'])
+                ->latest()
+                ->limit(5)
+                ->get(),
             'tournaments' => Tournament::whereIn('status', ['upcoming', 'ongoing'])
                 ->orderBy('starts_at')->limit(6)->get(),
         ]);
@@ -41,6 +49,7 @@ class PublicController extends Controller
             'matches.events.relatedPlayer',
             'matches.events.team',
             'registrations.team',
+            'awards.player.team',
         ]);
         $standings = $calculator->orderedStandings($tournament);
         $topScorers = MatchEvent::query()

@@ -41,6 +41,11 @@ class Tournament extends Model
         return $this->hasMany(Standing::class);
     }
 
+    public function awards(): HasMany
+    {
+        return $this->hasMany(TournamentAward::class);
+    }
+
     public function organizer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'organizer_id');
