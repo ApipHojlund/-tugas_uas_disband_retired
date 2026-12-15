@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Tournament;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -20,21 +22,36 @@ class TournamentController extends Controller
 
     public function create(): View
     {
-        return view('admin.tournaments.form', ['tournament' => new Tournament]);
+        return view('admin.tournaments.form', [
+            'tournament' => new Tournament,
+            'organizers' => $this->organizers(),
+            'broadcasters' => $this->broadcasters(),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
         $data = $this->validated($request);
         $data['slug'] = $this->uniqueSlug($data['name']);
-        Tournament::create($data);
+        $broadcasterIds = $data['broadcaster_ids'] ?? [];
+        unset($data['broadcaster_ids']);
+        $data['organizer_id'] ??= $request->user()->id;
+
+        $tournament = Tournament::create($data);
+        $this->syncBroadcasters($tournament, $broadcasterIds, $request->user()->id);
 
         return redirect()->route('admin.tournaments.index')->with('status', 'Turnamen berhasil dibuat.');
     }
 
     public function edit(Tournament $tournament): View
     {
-        return view('admin.tournaments.form', compact('tournament'));
+        $tournament->load('broadcasters');
+
+        return view('admin.tournaments.form', [
+            'tournament' => $tournament,
+            'organizers' => $this->organizers(),
+            'broadcasters' => $this->broadcasters(),
+        ]);
     }
 
     public function update(Request $request, Tournament $tournament): RedirectResponse
@@ -49,7 +66,11 @@ class TournamentController extends Controller
             ])->withInput();
         }
         $data['slug'] = $this->uniqueSlug($data['name'], $tournament->id);
+        $broadcasterIds = $data['broadcaster_ids'] ?? [];
+        unset($data['broadcaster_ids']);
+        $data['organizer_id'] ??= $tournament->organizer_id ?? $request->user()->id;
         $tournament->update($data);
+        $this->syncBroadcasters($tournament, $broadcasterIds, $request->user()->id);
 
         return redirect()->route('admin.tournaments.index')->with('status', 'Turnamen berhasil diperbarui.');
     }
@@ -68,6 +89,9 @@ class TournamentController extends Controller
             'description' => ['nullable', 'string', 'max:5000'],
             'sport_type' => ['required', 'in:futsal,football'],
             'format' => ['required', 'in:league,knockout'],
+            'organizer_id' => ['nullable', 'integer', 'exists:users,id'],
+            'broadcaster_ids' => ['sometimes', 'array'],
+            'broadcaster_ids.*' => ['required', 'integer', 'distinct', 'exists:users,id'],
             'require_licensed_team' => ['sometimes', 'boolean'],
             'status' => ['required', 'in:upcoming,ongoing,completed'],
             'starts_at' => ['nullable', 'date'],
@@ -85,5 +109,26 @@ class TournamentController extends Controller
         }
 
         return $slug;
+    }
+
+    private function organizers(): Collection
+    {
+        return User::query()->orderBy('name')->get();
+    }
+
+    private function broadcasters(): Collection
+    {
+        return User::query()->whereKeyNot(auth()->id())->orderBy('name')->get();
+    }
+
+    /**
+     * @param  array<int, int|string>  $broadcasterIds
+     */
+    private function syncBroadcasters(Tournament $tournament, array $broadcasterIds, int $assignedBy): void
+    {
+        $tournament->broadcasters()->syncWithPivotValues(
+            $broadcasterIds,
+            ['assigned_by' => $assignedBy],
+        );
     }
 }

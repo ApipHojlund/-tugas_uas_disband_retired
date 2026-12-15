@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\MatchLineup;
 use App\Models\MatchModel;
 use App\Models\Player;
 use App\Models\Team;
@@ -33,6 +34,20 @@ class TournamentWorkflowTest extends TestCase
                 'tournament_id' => $tournament->id, 'team_id' => $team->id, 'status' => 'approved',
             ]);
         }
+        $homePlayer = Player::create([
+            'team_id' => $home->id,
+            'name' => 'Home Player',
+            'jersey_number' => 9,
+            'position' => 'Forward',
+            'birth_date' => '2000-01-01',
+        ]);
+        $awayPlayer = Player::create([
+            'team_id' => $away->id,
+            'name' => 'Away Player',
+            'jersey_number' => 10,
+            'position' => 'Forward',
+            'birth_date' => '2000-01-01',
+        ]);
         $match = MatchModel::create([
             'tournament_id' => $tournament->id,
             'home_team_id' => $home->id,
@@ -40,15 +55,27 @@ class TournamentWorkflowTest extends TestCase
             'scheduled_at' => now(),
             'status' => 'live',
         ]);
+        foreach ([[$home, $homePlayer], [$away, $awayPlayer]] as [$team, $player]) {
+            MatchLineup::create([
+                'match_id' => $match->id,
+                'team_id' => $team->id,
+                'player_id' => $player->id,
+                'is_starting' => true,
+                'is_on_pitch' => true,
+            ]);
+        }
 
         $this->actingAs($admin)
             ->post(route('admin.matches.events.store', $match), [
                 'team_id' => $home->id,
+                'player_id' => $homePlayer->id,
                 'event_type' => 'goal',
+                'goal_type' => 'normal',
                 'minute' => 12,
             ])->assertRedirect();
         $this->post(route('admin.matches.events.store', $match), [
             'team_id' => $home->id,
+            'player_id' => $homePlayer->id,
             'event_type' => 'own_goal',
             'minute' => 31,
         ])->assertRedirect();

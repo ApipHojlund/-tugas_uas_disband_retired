@@ -27,4 +27,9 @@ class Player extends Model
     {
         return $this->hasMany(MatchEvent::class);
     }
+
+    public function matchLineups(): HasMany
+    {
+        return $this->hasMany(MatchLineup::class);
+    }
 }

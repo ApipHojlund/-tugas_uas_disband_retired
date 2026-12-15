@@ -40,16 +40,18 @@
     </header>
     @auth
         <div class="mx-auto max-w-7xl px-5 pt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
-            {{ auth()->user()->role === 'admin' ? 'Panel Admin' : 'Panel Coach' }}
+            {{ match (auth()->user()->role) { 'admin' => 'Panel Admin', 'organizer' => 'Panel Penyelenggara', 'broadcaster' => 'Panel Broadcaster', default => 'Panel Coach' } }}
             <span class="mx-2">/</span>
             @if(auth()->user()->role === 'admin')
                 <a class="mr-3 hover:text-arena-700" href="{{ route('admin.dashboard') }}">Ringkasan</a>
                 <a class="mr-3 hover:text-arena-700" href="{{ route('admin.licenses.index') }}">Verifikasi Lisensi</a>
                 <a class="mr-3 hover:text-arena-700" href="{{ route('admin.tournaments.index') }}">Turnamen</a>
                 <a class="hover:text-arena-700" href="{{ route('admin.matches.index') }}">Match Center</a>
-            @else
+            @elseif(auth()->user()->role === 'coach')
                 <a class="mr-3 hover:text-arena-700" href="{{ route('coach.dashboard') }}">Tim & Pemain</a>
                 <a class="hover:text-arena-700" href="{{ route('tournaments.index') }}">Cari Turnamen</a>
+            @else
+                <a class="hover:text-arena-700" href="{{ route('tournaments.index') }}">Kompetisi</a>
             @endif
         </div>
     @endauth

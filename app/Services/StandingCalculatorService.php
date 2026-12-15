@@ -2,8 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\MatchModel;
 use App\Models\Standing;
 use App\Models\Tournament;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class StandingCalculatorService
@@ -34,7 +37,7 @@ class StandingCalculatorService
             }
 
             $finishedMatches = $lockedTournament->matches()
-                ->where('status', 'finished')
+                ->whereIn('status', ['live', 'finished'])
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get(['home_team_id', 'away_team_id', 'home_score', 'away_score']);
@@ -87,5 +90,116 @@ class StandingCalculatorService
                 ));
             }
         });
+    }
+
+    /**
+     * @return Collection<int, Standing>
+     */
+    public function orderedStandings(Tournament $tournament): Collection
+    {
+        $standings = $tournament->standings()->with('team')->get();
+        $matches = $tournament->matches()
+            ->whereIn('status', ['live', 'finished'])
+            ->orderByDesc('scheduled_at')
+            ->orderByDesc('id')
+            ->get(['id', 'home_team_id', 'away_team_id', 'home_score', 'away_score', 'status']);
+
+        $forms = [];
+        $liveTeamIds = [];
+        foreach ($matches as $match) {
+            if ($match->status === 'live') {
+                $liveTeamIds[] = (int) $match->home_team_id;
+                $liveTeamIds[] = (int) $match->away_team_id;
+
+                continue;
+            }
+
+            $homeScore = (int) $match->home_score;
+            $awayScore = (int) $match->away_score;
+            $homeForm = $homeScore > $awayScore
+                ? 'W'
+                : ($homeScore === $awayScore ? 'D' : 'L');
+            $awayForm = $awayScore > $homeScore
+                ? 'W'
+                : ($awayScore === $homeScore ? 'D' : 'L');
+            $forms[$match->home_team_id][] = $homeForm;
+            $forms[$match->away_team_id][] = $awayForm;
+        }
+
+        foreach ($standings as $standing) {
+            $teamId = (int) $standing->team_id;
+            $recentForm = array_slice($forms[$teamId] ?? [], 0, 5);
+            $standing->setAttribute('form', implode('', array_reverse($recentForm)));
+            $standing->setAttribute('is_live', in_array($teamId, $liveTeamIds, true));
+        }
+
+        $orderedStandings = collect();
+        $pointsGroups = $standings->groupBy('points')->sortKeysDesc();
+
+        foreach ($pointsGroups as $samePoints) {
+            $goalDifferenceGroups = $samePoints->groupBy('goal_difference')->sortKeysDesc();
+
+            foreach ($goalDifferenceGroups as $sameGoalDifference) {
+                $goalsForGroups = $sameGoalDifference->groupBy('goals_for')->sortKeysDesc();
+
+                foreach ($goalsForGroups as $tiedStandings) {
+                    if ($tiedStandings->count() > 1) {
+                        $headToHead = $this->headToHeadScores($tiedStandings, $matches);
+                        $tiedStandings = $tiedStandings->sort(function (Standing $left, Standing $right) use ($headToHead): int {
+                            $leftScore = $headToHead[$left->team_id];
+                            $rightScore = $headToHead[$right->team_id];
+
+                            return ($rightScore['points'] <=> $leftScore['points'])
+                                ?: ($rightScore['goal_difference'] <=> $leftScore['goal_difference'])
+                                ?: ($rightScore['goals_for'] <=> $leftScore['goals_for'])
+                                ?: strcmp(mb_strtolower($left->team->name), mb_strtolower($right->team->name));
+                        });
+                    }
+
+                    $orderedStandings = $orderedStandings->concat($tiedStandings->values());
+                }
+            }
+        }
+
+        return $orderedStandings->values();
+    }
+
+    /**
+     * @param  EloquentCollection<int, Standing>  $standings
+     * @param  EloquentCollection<int, MatchModel>  $matches
+     * @return array<int, array{points: int, goal_difference: int, goals_for: int}>
+     */
+    private function headToHeadScores(EloquentCollection $standings, EloquentCollection $matches): array
+    {
+        $teamIds = $standings->pluck('team_id')->map(fn ($teamId): int => (int) $teamId)->all();
+        $scores = [];
+
+        foreach ($teamIds as $teamId) {
+            $scores[$teamId] = ['points' => 0, 'goal_difference' => 0, 'goals_for' => 0];
+        }
+
+        foreach ($matches as $match) {
+            $homeTeamId = (int) $match->home_team_id;
+            $awayTeamId = (int) $match->away_team_id;
+            if (! isset($scores[$homeTeamId], $scores[$awayTeamId])) {
+                continue;
+            }
+
+            $scores[$homeTeamId]['goals_for'] += $match->home_score;
+            $scores[$homeTeamId]['goal_difference'] += $match->home_score - $match->away_score;
+            $scores[$awayTeamId]['goals_for'] += $match->away_score;
+            $scores[$awayTeamId]['goal_difference'] += $match->away_score - $match->home_score;
+
+            if ($match->home_score > $match->away_score) {
+                $scores[$homeTeamId]['points'] += 3;
+            } elseif ($match->home_score < $match->away_score) {
+                $scores[$awayTeamId]['points'] += 3;
+            } else {
+                $scores[$homeTeamId]['points']++;
+                $scores[$awayTeamId]['points']++;
+            }
+        }
+
+        return $scores;
     }
 }

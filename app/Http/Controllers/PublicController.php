@@ -6,6 +6,8 @@ use App\Models\MatchEvent;
 use App\Models\MatchModel;
 use App\Models\Team;
 use App\Models\Tournament;
+use App\Services\StandingCalculatorService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\View\View;
 
 class PublicController extends Controller
@@ -30,19 +32,17 @@ class PublicController extends Controller
         ]);
     }
 
-    public function tournament(Tournament $tournament): View
+    public function tournament(Tournament $tournament, StandingCalculatorService $calculator): View
     {
         $tournament->load([
-            'standings' => fn ($query) => $query
-                ->orderByDesc('points')
-                ->orderByDesc('goal_difference')
-                ->orderByDesc('goals_for'),
-            'standings.team',
             'matches.homeTeam',
             'matches.awayTeam',
             'matches.events.player',
+            'matches.events.relatedPlayer',
+            'matches.events.team',
             'registrations.team',
         ]);
+        $standings = $calculator->orderedStandings($tournament);
         $topScorers = MatchEvent::query()
             ->where('event_type', 'goal')
             ->whereHas('match', fn ($query) => $query
@@ -55,7 +55,60 @@ class PublicController extends Controller
             ->limit(10)
             ->get();
 
-        return view('public.tournament', compact('tournament', 'topScorers'));
+        return view('public.tournament', compact('tournament', 'topScorers', 'standings'));
+    }
+
+    public function liveData(Tournament $tournament, StandingCalculatorService $calculator): JsonResponse
+    {
+        $matches = $tournament->matches()
+            ->with([
+                'homeTeam:id,name',
+                'awayTeam:id,name',
+                'events.player:id,name',
+                'events.relatedPlayer:id,name',
+                'events.team:id,name',
+            ])
+            ->orderBy('scheduled_at')
+            ->orderBy('id')
+            ->get();
+
+        return response()->json([
+            'standings' => $calculator->orderedStandings($tournament)
+                ->map(fn ($standing): array => [
+                    'team_id' => $standing->team_id,
+                    'team' => $standing->team->name,
+                    'played' => $standing->played,
+                    'won' => $standing->won,
+                    'drawn' => $standing->drawn,
+                    'lost' => $standing->lost,
+                    'goals_for' => $standing->goals_for,
+                    'goals_against' => $standing->goals_against,
+                    'goal_difference' => $standing->goal_difference,
+                    'points' => $standing->points,
+                    'form' => $standing->form,
+                    'is_live' => $standing->is_live,
+                ])
+                ->values(),
+            'matches' => $matches->map(fn ($match): array => [
+                'id' => $match->id,
+                'home_team' => $match->homeTeam->name,
+                'away_team' => $match->awayTeam->name,
+                'home_score' => $match->home_score,
+                'away_score' => $match->away_score,
+                'status' => $match->status,
+                'period' => $match->period,
+                'events' => $match->events
+                    ->sortBy(['minute', 'id'])
+                    ->values()
+                    ->map(fn (MatchEvent $event): array => [
+                        'minute' => $event->minute,
+                        'event_type' => $event->event_type,
+                        'player' => $event->player?->name ?? $event->team?->name ?? 'Pertandingan',
+                        'related_player' => $event->relatedPlayer?->name,
+                        'metadata' => $event->metadata ?? [],
+                    ]),
+            ]),
+        ]);
     }
 
     public function teams(): View

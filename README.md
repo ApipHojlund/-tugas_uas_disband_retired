@@ -4,16 +4,16 @@ Aplikasi Laravel untuk pencatatan turnamen futsal dan sepak bola: direktori tim/
 
 ## Arsitektur
 
-- **Public:** `PublicController` menyajikan live score, jadwal, detail turnamen, klasemen liga/bagan gugur, top skor, serta direktori tim.
+- **Public:** `PublicController` menyajikan live score, jadwal, detail turnamen, klasemen liga/bagan gugur, top skor, serta direktori tim. Detail pertandingan tersedia di `/pertandingan/{id}` dan halaman publik memperbarui skor, timeline, serta klasemen melalui polling JSON setiap 10 detik.
 - **Coach:** `CoachDashboardController`, `PlayerController`, dan `TournamentRegistrationController` mengelola satu tim per coach, pemain, dokumen legalitas, dan pendaftaran.
-- **Admin:** `LicenseVerificationController`, `Admin\TournamentController`, `Admin\TournamentRegistrationReviewController`, dan `Admin\MatchCenterController` mengelola lisensi, turnamen, peserta, jadwal, serta kejadian pertandingan.
-- **Akses:** `RoleMiddleware` membatasi route berdasarkan role. `TeamPolicy` memeriksa kepemilikan tim sebelum pemain/tim dikelola.
-- **Klasemen:** `StandingCalculatorService` menghitung ulang statistik dari pertandingan berstatus `finished` di dalam transaksi database. Skor diturunkan dari kejadian gol; own goal menambah skor lawan.
+- **Admin/penyelenggara:** `Admin\TournamentController` mengelola pemilik dan broadcaster kompetisi; `Admin\MatchCenterController` mengelola jadwal. `LiveMatchController` mengelola susunan pemain, fase, dan event pertandingan.
+- **Akses:** `RoleMiddleware` menjaga route admin/coach. `MatchPolicy` hanya mengizinkan kontrol kepada admin, pemilik kompetisi, atau akun yang tercatat pada `competition_broadcasters` untuk kompetisi pertandingan tersebut. Pemilik dan broadcaster ditetapkan dari form kompetisi admin.
+- **Klasemen:** `StandingCalculatorService` menghitung ulang statistik dari pertandingan `live` dan `finished` dalam transaksi; skor diturunkan dari event gol, dan live match menjadi klasemen sementara. Form memakai lima hasil selesai terakhir; tie-break berurutan berdasarkan poin, GD, GF, lalu head-to-head.
 - **Database:** MySQL didukung untuk deployment; test suite memakai SQLite in-memory.
 
 ## Skema data
 
-`users` memiliki role `coach` atau `admin`. Satu coach memiliki satu `teams` dengan cabang dan status lisensi. `players` terhubung ke tim. `tournaments` menyimpan cabang, format, dan syarat lisensi; `tournament_registrations` menyimpan status review peserta. `matches` menghubungkan turnamen dan dua tim, `match_events` mencatat gol/kartu per menit, dan `standings` menyimpan statistik klasemen yang dihitung ulang oleh service.
+`users` memiliki role `coach`, `admin`, `organizer`, atau `broadcaster`. `tournaments.organizer_id` menyimpan pemilik kompetisi dan `competition_broadcasters` mengikat broadcaster ke kompetisi secara spesifik. `matches` menghubungkan kompetisi dan dua tim, dengan fase terpisah dari status jadwal/live/selesai. `match_events` menyimpan gol, kartu, pergantian, fase, pemain terkait, menit, dan metadata. `match_lineups` menyimpan pemain inti/cadangan serta state pemain di lapangan. `standings` menyimpan statistik yang dihitung ulang service; Form dan indikator LIVE dihitung saat dibaca.
 
 Foreign key data turnamen/tim/pemain memakai cascade delete; reviewer/verifikator yang dihapus menjadi `null`.
 
@@ -47,11 +47,14 @@ Foreign key data turnamen/tim/pemain memakai cascade delete; reviewer/verifikato
 
 ## Aturan penting
 
-- Role baru selalu `coach`; role admin tidak dapat dipilih pada form pendaftaran.
+- Pendaftaran publik tetap membuat role `coach`; role admin, organizer, dan broadcaster hanya ditetapkan oleh admin tepercaya.
+- Admin memilih pemilik serta broadcaster di form kompetisi. Keanggotaan broadcaster pada kompetisi lain tidak memberikan hak kontrol.
 - Tim baru berstatus `unlicensed`. Pengajuan dokumen menjadikannya `pending`; admin dapat menyetujui menjadi `licensed` atau menolak dengan catatan wajib.
 - Turnamen yang mensyaratkan lisensi hanya menerima tim berstatus `licensed`, baik saat pendaftaran maupun saat admin menyetujui peserta.
 - Jadwal hanya dapat dibuat untuk dua tim yang sudah disetujui dan sesuai cabang olahraga turnamen.
-- Input kejadian skor dilakukan saat pertandingan live. Menyelesaikan pertandingan dan membangun ulang klasemen dilakukan atomik.
+- Susunan pemain kedua tim harus disimpan sebelum kick-off; pemain roster yang tidak dipilih menjadi cadangan.
+- Event hanya dapat dicatat saat pertandingan Live. Pergantian pemain dan kartu merah memperbarui state lineup sehingga pemain yang keluar tidak dapat dipilih kembali.
+- Skor dan klasemen sementara diperbarui atomik setelah event atau perubahan fase pertandingan; pembaca publik mengambil pembaruan tanpa reload penuh.
 
 ## Pemeriksaan
 

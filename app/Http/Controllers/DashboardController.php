@@ -9,6 +9,12 @@ class DashboardController extends Controller
 {
     public function __invoke(Request $request): RedirectResponse
     {
-        return redirect()->route($request->user()->role === 'admin' ? 'admin.dashboard' : 'coach.dashboard');
+        $role = $request->user()->role;
+
+        return redirect()->route(match ($role) {
+            'admin' => 'admin.dashboard',
+            'organizer', 'broadcaster' => 'tournaments.index',
+            default => 'coach.dashboard',
+        });
     }
 }

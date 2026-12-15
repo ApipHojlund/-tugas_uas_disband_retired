@@ -8,6 +8,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CoachDashboardController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LicenseVerificationController;
+use App\Http\Controllers\LiveMatchController;
 use App\Http\Controllers\PlayerController;
 use App\Http\Controllers\PublicController;
 use App\Http\Controllers\TournamentRegistrationController;
@@ -16,6 +17,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [PublicController::class, 'home'])->name('home');
 Route::get('/turnamen', [PublicController::class, 'tournaments'])->name('tournaments.index');
 Route::get('/turnamen/{tournament:slug}', [PublicController::class, 'tournament'])->name('tournaments.show');
+Route::get('/turnamen/{tournament:slug}/live-data', [PublicController::class, 'liveData'])->name('tournaments.live-data');
+Route::get('/pertandingan/{match}', [LiveMatchController::class, 'show'])->name('matches.show');
+Route::get('/pertandingan/{match}/live-data', [LiveMatchController::class, 'data'])->name('matches.live-data');
 Route::get('/tim', [PublicController::class, 'teams'])->name('teams.index');
 
 Route::middleware('guest')->group(function () {
@@ -58,8 +62,13 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->grou
 
     Route::get('/matches', [MatchCenterController::class, 'index'])->name('matches.index');
     Route::post('/matches', [MatchCenterController::class, 'store'])->name('matches.store');
-    Route::post('/matches/{match}/events', [MatchCenterController::class, 'storeEvent'])->name('matches.events.store');
-    Route::delete('/matches/{match}/events/{event}', [MatchCenterController::class, 'destroyEvent'])->name('matches.events.destroy');
-    Route::post('/matches/{match}/start', [MatchCenterController::class, 'start'])->name('matches.start');
-    Route::post('/matches/{match}/finish', [MatchCenterController::class, 'finish'])->name('matches.finish');
+});
+
+Route::middleware('auth')->group(function () {
+    Route::post('/admin/matches/{match}/lineups', [LiveMatchController::class, 'saveLineups'])->name('admin.matches.lineups.store');
+    Route::post('/admin/matches/{match}/events', [LiveMatchController::class, 'storeEvent'])->name('admin.matches.events.store');
+    Route::delete('/admin/matches/{match}/events/{event}', [LiveMatchController::class, 'destroyEvent'])->name('admin.matches.events.destroy');
+    Route::post('/admin/matches/{match}/period', [LiveMatchController::class, 'setPeriod'])->name('admin.matches.period');
+    Route::post('/admin/matches/{match}/start', [LiveMatchController::class, 'start'])->name('admin.matches.start');
+    Route::post('/admin/matches/{match}/finish', [LiveMatchController::class, 'finish'])->name('admin.matches.finish');
 });

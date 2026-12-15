@@ -15,12 +15,17 @@ class MatchModel extends Model
 
     protected $fillable = [
         'tournament_id', 'home_team_id', 'away_team_id', 'round', 'scheduled_at',
-        'venue', 'home_score', 'away_score', 'status', 'finished_at',
+        'venue', 'home_score', 'away_score', 'status', 'period', 'finished_at',
     ];
 
     protected function casts(): array
     {
-        return ['scheduled_at' => 'datetime', 'finished_at' => 'datetime'];
+        return [
+            'scheduled_at' => 'datetime',
+            'finished_at' => 'datetime',
+            'home_score' => 'integer',
+            'away_score' => 'integer',
+        ];
     }
 
     public function tournament(): BelongsTo
@@ -41,5 +46,10 @@ class MatchModel extends Model
     public function events(): HasMany
     {
         return $this->hasMany(MatchEvent::class, 'match_id');
+    }
+
+    public function lineups(): HasMany
+    {
+        return $this->hasMany(MatchLineup::class, 'match_id');
     }
 }
