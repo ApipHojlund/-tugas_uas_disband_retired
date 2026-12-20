@@ -14,7 +14,8 @@ class Tournament extends Model
 
     protected $fillable = [
         'name', 'slug', 'description', 'sport_type', 'format',
-        'require_licensed_team', 'status', 'starts_at', 'ends_at', 'organizer_id',
+        'require_licensed_team', 'status', 'approval_status', 'organizer_id',
+        'champion_team_id', 'starts_at', 'ends_at',
     ];
 
     protected function casts(): array
@@ -31,6 +32,16 @@ class Tournament extends Model
         return $this->hasMany(TournamentRegistration::class);
     }
 
+    public function champion(): BelongsTo
+    {
+        return $this->belongsTo(Team::class, 'champion_team_id');
+    }
+
+    public function organizer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'organizer_id');
+    }
+
     public function matches(): HasMany
     {
         return $this->hasMany(MatchModel::class);
@@ -44,11 +55,6 @@ class Tournament extends Model
     public function awards(): HasMany
     {
         return $this->hasMany(TournamentAward::class);
-    }
-
-    public function organizer(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'organizer_id');
     }
 
     public function broadcasters(): BelongsToMany

@@ -58,7 +58,7 @@ class LiveMatchWorkflowTest extends TestCase
         $otherTournament->broadcasters()->attach($foreignBroadcaster->id, ['assigned_by' => $admin->id]);
 
         $this->actingAs($foreignBroadcaster)
-            ->post(route('admin.matches.events.store', $fixture['match']), [
+            ->post(route('broadcaster.matches.events.store', $fixture['match']), [
                 'team_id' => $fixture['home']->id,
                 'player_id' => $fixture['homePlayer']->id,
                 'event_type' => 'goal',
@@ -110,7 +110,7 @@ class LiveMatchWorkflowTest extends TestCase
         $fixture['tournament']->broadcasters()->attach($broadcaster->id);
 
         $this->actingAs($broadcaster)
-            ->post(route('admin.matches.events.store', $fixture['match']), [
+            ->post(route('broadcaster.matches.events.store', $fixture['match']), [
                 'team_id' => $fixture['home']->id,
                 'player_id' => $fixture['homePlayer']->id,
                 'event_type' => 'goal',
@@ -141,7 +141,7 @@ class LiveMatchWorkflowTest extends TestCase
     {
         $admin = $this->user('admin', 'admin@example.test');
         $organizer = $this->user('coach', 'organizer@example.test');
-        $broadcaster = $this->user('coach', 'broadcaster@example.test');
+        $broadcaster = $this->user('broadcaster', 'broadcaster@example.test');
 
         $this->actingAs($admin)
             ->post(route('admin.tournaments.store'), [
@@ -161,6 +161,25 @@ class LiveMatchWorkflowTest extends TestCase
             'user_id' => $broadcaster->id,
             'assigned_by' => $admin->id,
         ]);
+    }
+
+    public function test_admin_cannot_assign_a_non_broadcaster_to_a_competition(): void
+    {
+        $admin = $this->user('admin', 'admin@example.test');
+        $coach = $this->user('coach', 'coach@example.test');
+
+        $response = $this->actingAs($admin)->from(route('admin.tournaments.create'))
+            ->post(route('admin.tournaments.store'), [
+                'name' => 'Invalid Assignment Cup',
+                'sport_type' => 'futsal',
+                'format' => 'league',
+                'status' => 'upcoming',
+                'broadcaster_ids' => [$coach->id],
+            ]);
+
+        $response->assertRedirect(route('admin.tournaments.create'));
+        $response->assertSessionHasErrors('broadcaster_ids.0');
+        $this->assertDatabaseMissing('tournaments', ['name' => 'Invalid Assignment Cup']);
     }
 
     public function test_substituted_and_sent_off_players_cannot_be_selected_for_later_events(): void

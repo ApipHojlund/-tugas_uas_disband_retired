@@ -8,6 +8,9 @@
             <div class="flex justify-between"><span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold uppercase text-arena-800">{{ $tournament->sport_type }}</span><span class="text-xs font-semibold text-slate-500">{{ $tournament->status }}</span></div>
             <h2 class="mt-4 text-xl font-black">{{ $tournament->name }}</h2>
             <p class="mt-2 text-sm text-slate-500">{{ $tournament->format === 'league' ? 'Liga' : 'Gugur' }} · {{ $tournament->registrations_count }} tim terdaftar</p>
+            @if($tournament->status === 'completed' && $tournament->champion)
+                <p class="mt-3 rounded-lg bg-cyan-50 px-3 py-2 text-sm font-bold text-arena-800">🏆 Juara: {{ $tournament->champion->name }}</p>
+            @endif
             @if($tournament->require_licensed_team)<p class="mt-3 text-xs font-bold text-arena-700">Wajib tim berlisensi</p>@endif
         </a>
     @empty <p class="rounded-xl border border-blue-100 bg-white p-6 text-slate-500">Belum ada turnamen untuk ditampilkan.</p>@endforelse

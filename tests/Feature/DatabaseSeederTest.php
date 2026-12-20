@@ -41,4 +41,13 @@ class DatabaseSeederTest extends TestCase
             'reviewed_by' => null,
         ]);
     }
+
+    public function test_database_seeder_does_not_create_demo_accounts_in_production(): void
+    {
+        $this->app->instance('env', 'production');
+
+        $this->artisan('db:seed', ['--force' => true])->assertSuccessful();
+
+        $this->assertDatabaseCount('users', 0);
+    }
 }

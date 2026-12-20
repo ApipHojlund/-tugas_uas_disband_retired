@@ -14,6 +14,7 @@ class TournamentRegistrationController extends Controller
     {
         $team = $request->user()->team;
         abort_unless($team, 422, 'Buat profil tim sebelum mendaftar turnamen.');
+        abort_unless($tournament->approval_status === 'approved', 422, 'Turnamen belum disetujui admin.');
         abort_unless($tournament->status !== 'completed', 422, 'Turnamen yang sudah selesai tidak menerima pendaftaran.');
         abort_unless($team->sport_type === $tournament->sport_type, 422, 'Cabang olahraga tim tidak sesuai dengan turnamen.');
 
@@ -44,6 +45,8 @@ class TournamentRegistrationController extends Controller
             }
         });
 
-        return back()->with('status', 'Pendaftaran tim dikirim untuk persetujuan admin.');
+        $reviewer = $tournament->organizer_id ? 'broadcaster' : 'admin';
+
+        return back()->with('status', "Pendaftaran tim dikirim untuk persetujuan {$reviewer}.");
     }
 }

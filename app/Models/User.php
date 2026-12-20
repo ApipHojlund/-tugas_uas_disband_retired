@@ -52,19 +52,26 @@ class User extends Authenticatable
         return $this->role === 'admin';
     }
 
+    public function isBroadcaster(): bool
+    {
+        return $this->role === 'broadcaster';
+    }
+
     public function canControlMatch(MatchModel $match): bool
     {
+        $tournament = $match->tournament;
+
+        if ($tournament->approval_status !== 'approved') {
+            return false;
+        }
+
         if ($this->isAdmin()) {
             return true;
         }
 
-        $tournament = $match->tournament;
-
-        if ($tournament->organizer_id === $this->id) {
-            return true;
-        }
-
-        return $this->broadcastCompetitions()->whereKey($tournament->id)->exists();
+        return $tournament->organizer_id === $this->id
+            || ($this->isBroadcaster()
+                && $this->broadcastCompetitions()->whereKey($tournament->id)->exists());
     }
 
     /**

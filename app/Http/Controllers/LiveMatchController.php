@@ -19,6 +19,8 @@ class LiveMatchController extends Controller
 {
     public function show(MatchModel $match): View
     {
+        abort_unless($match->tournament->approval_status === 'approved', 404);
+
         $match->load([
             'tournament',
             'homeTeam.players',
@@ -35,6 +37,8 @@ class LiveMatchController extends Controller
 
     public function data(MatchModel $match): JsonResponse
     {
+        abort_unless($match->tournament->approval_status === 'approved', 404);
+
         $match->load([
             'homeTeam:id,name',
             'awayTeam:id,name',
@@ -64,6 +68,8 @@ class LiveMatchController extends Controller
 
     public function saveLineups(Request $request, MatchModel $match): RedirectResponse
     {
+        Gate::authorize('control', $match);
+
         $data = $request->validate([
             'starting_players' => ['required', 'array'],
             'starting_players.*' => ['present', 'array'],
@@ -153,6 +159,8 @@ class LiveMatchController extends Controller
         MatchModel $match,
         StandingCalculatorService $calculator,
     ): RedirectResponse {
+        Gate::authorize('control', $match);
+
         $data = $request->validate([
             'period' => ['required', Rule::in(['half_time', 'second_half', 'full_time'])],
             'minute' => ['required', 'integer', 'between:0,999'],
@@ -175,11 +183,18 @@ class LiveMatchController extends Controller
         MatchModel $match,
         StandingCalculatorService $calculator,
     ): RedirectResponse {
+        Gate::authorize('control', $match);
+
         $data = $request->validate([
             'event_type' => ['required', Rule::in(['goal', 'own_goal', 'yellow_card', 'red_card', 'substitution'])],
             'team_id' => ['required', 'integer', 'exists:teams,id'],
             'player_id' => ['required', 'integer', 'exists:players,id'],
-            'related_player_id' => ['nullable', 'integer', 'different:player_id', 'exists:players,id'],
+            'related_player_id' => [
+                'required_if:event_type,substitution',
+                'integer',
+                'different:player_id',
+                'exists:players,id',
+            ],
             'goal_type' => ['required_if:event_type,goal', Rule::in(['normal', 'penalty', 'own_goal'])],
             'card_type' => ['required_if:event_type,red_card', Rule::in(['direct', 'second_yellow'])],
             'minute' => ['required', 'integer', 'between:0,999'],

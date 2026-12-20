@@ -1,6 +1,7 @@
 @extends('layouts.app')
 @section('title', $match->homeTeam->name.' vs '.$match->awayTeam->name.' — Arena')
 @section('content')
+@php($matchRoutePrefix = auth()->check() && auth()->user()->role === 'broadcaster' ? 'broadcaster' : 'admin')
 <div class="space-y-6" data-live-match-page data-live-url="{{ route('matches.live-data', $match) }}">
     <header class="rounded-3xl bg-linear-to-br from-arena-950 via-arena-800 to-arena-700 p-6 text-white shadow-xl md:p-9">
         <a href="{{ route('tournaments.show', $match->tournament) }}" class="text-sm font-bold text-cyan-200 hover:text-white">← {{ $match->tournament->name }}</a>
@@ -32,13 +33,17 @@
                         <span class="min-w-10 rounded-lg bg-blue-50 px-2 py-1 text-center text-xs font-black text-arena-800">{{ $event->minute }}'</span>
                         <span class="flex-1 text-sm">
                             <strong>{{ match ($event->event_type) { 'goal' => 'Gol', 'own_goal' => 'Gol bunuh diri', 'yellow_card' => 'Kartu kuning', 'red_card' => 'Kartu merah', 'substitution' => 'Pergantian', 'match_status' => 'Status pertandingan', default => $event->event_type } }}</strong>
-                            @if($event->player) · {{ $event->player->name }}@endif
-                            @if($event->relatedPlayer) <span class="text-slate-500">({{ $event->event_type === 'substitution' ? 'masuk' : 'assist' }}: {{ $event->relatedPlayer->name }})</span>@endif
+                            @if($event->event_type === 'substitution')
+                                <span class="text-slate-500">· {{ $event->player?->name }} keluar · {{ $event->relatedPlayer?->name }} masuk</span>
+                            @else
+                                @if($event->player) · {{ $event->player->name }}@endif
+                                @if($event->relatedPlayer) <span class="text-slate-500">(assist: {{ $event->relatedPlayer->name }})</span>@endif
+                            @endif
                             @if($event->event_type === 'match_status') · {{ str_replace('_', ' ', $event->metadata['period'] ?? '') }}@endif
                         </span>
                         @can('control', $match)
                             @if($event->event_type !== 'match_status')
-                                <form method="POST" action="{{ route('admin.matches.events.destroy', [$match, $event]) }}">
+                                <form method="POST" action="{{ route($matchRoutePrefix.'.matches.events.destroy', [$match, $event]) }}">
                                     @csrf
                                     @method('DELETE')
                                     <button class="text-xs font-bold text-red-700 hover:text-red-900" aria-label="Hapus kejadian menit {{ $event->minute }}">Hapus</button>
@@ -52,8 +57,30 @@
             </ol>
         </article>
 
+        @if($match->lineups->isNotEmpty())
+            <article class="rounded-2xl border border-slate-200 bg-white p-5 md:p-7">
+                <h2 class="text-xl font-black">Starting lineup & cadangan</h2>
+                <div class="mt-4 grid gap-5 sm:grid-cols-2">
+                    @foreach([$match->homeTeam, $match->awayTeam] as $team)
+                        @php($teamLineups = $match->lineups->where('team_id', $team->id)->sortBy(fn ($lineup) => $lineup->player->jersey_number))
+                        <section>
+                            <h3 class="font-bold text-slate-800">{{ $team->name }}</h3>
+                            @forelse($teamLineups as $lineup)
+                                <p class="mt-2 flex items-center justify-between gap-3 text-sm text-slate-600">
+                                    <span>#{{ $lineup->player->jersey_number }} {{ $lineup->player->name }}</span>
+                                    <span class="text-xs font-semibold {{ $lineup->is_on_pitch ? 'text-emerald-700' : 'text-slate-400' }}">{{ $lineup->is_on_pitch ? 'Di lapangan' : ($lineup->is_starting ? 'Keluar' : 'Cadangan') }}</span>
+                                </p>
+                            @empty
+                                <p class="mt-2 text-sm text-slate-500">Susunan pemain belum dikirim.</p>
+                            @endforelse
+                        </section>
+                    @endforeach
+                </div>
+            </article>
+        @endif
+
         @can('control', $match)
-            <form data-event-delete-template hidden method="POST" action="{{ route('admin.matches.events.destroy', [$match, 'EVENT_ID']) }}">
+            <form data-event-delete-template hidden method="POST" action="{{ route($matchRoutePrefix.'.matches.events.destroy', [$match, 'EVENT_ID']) }}">
                 @csrf
                 @method('DELETE')
                 <button class="text-xs font-bold text-red-700 hover:text-red-900">Hapus</button>
@@ -63,7 +90,7 @@
                     <section class="rounded-2xl border border-slate-200 bg-white p-5">
                         <h2 class="text-xl font-black">Susunan pemain</h2>
                         <p class="mt-1 text-sm text-slate-500">Pilih pemain inti; pemain lain dalam roster akan otomatis menjadi cadangan.</p>
-                        <form method="POST" action="{{ route('admin.matches.lineups.store', $match) }}" class="mt-4 space-y-5">
+                        <form method="POST" action="{{ route($matchRoutePrefix.'.matches.lineups.store', $match) }}" class="mt-4 space-y-5">
                             @csrf
                             @foreach([$match->homeTeam, $match->awayTeam] as $team)
                                 <fieldset>
@@ -85,7 +112,7 @@
                         </form>
                     </section>
                     @if($match->lineups->isNotEmpty())
-                        <form method="POST" action="{{ route('admin.matches.start', $match) }}" class="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+                        <form method="POST" action="{{ route($matchRoutePrefix.'.matches.start', $match) }}" class="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
                             @csrf
                             <h2 class="font-black">Siap memulai?</h2>
                             <p class="mt-1 text-sm text-emerald-900">Susunan pemain sudah disimpan untuk kedua tim.</p>
@@ -98,7 +125,7 @@
                             <div><h2 class="text-xl font-black">Live Match Control</h2><p class="text-sm text-slate-500">Aksi tercatat bersama skor secara atomik.</p></div>
                             <button type="button" data-open-event-dialog class="grid size-12 place-items-center rounded-full bg-arena-700 text-2xl font-black text-white shadow-lg" aria-label="Catat event pertandingan">+</button>
                         </div>
-                        <form method="POST" action="{{ route('admin.matches.period', $match) }}" class="mt-4 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-4">
+                        <form method="POST" action="{{ route($matchRoutePrefix.'.matches.period', $match) }}" class="mt-4 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-4">
                             @csrf
                             <label class="text-xs font-bold">Menit<input name="minute" type="number" min="0" max="999" value="{{ old('minute', 45) }}" required class="mt-1 block w-20 rounded-lg border-slate-300 text-sm"></label>
                             @if($match->period === 'first_half')
@@ -114,7 +141,7 @@
                     </section>
 
                     <dialog data-event-dialog class="w-[min(94vw,36rem)] rounded-2xl p-0 shadow-2xl backdrop:bg-slate-950/60">
-                        <form method="POST" action="{{ route('admin.matches.events.store', $match) }}" class="space-y-4 p-5 md:p-6">
+                        <form method="POST" action="{{ route($matchRoutePrefix.'.matches.events.store', $match) }}" class="space-y-4 p-5 md:p-6">
                             @csrf
                             <div class="flex items-center justify-between"><h2 class="text-xl font-black">Catat kejadian</h2><button type="button" data-close-event-dialog class="rounded-lg px-3 py-1 text-xl" aria-label="Tutup">×</button></div>
                             <label class="block text-sm font-bold">Jenis kejadian

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class TournamentController extends Controller
@@ -16,7 +17,10 @@ class TournamentController extends Controller
     public function index(): View
     {
         return view('admin.tournaments.index', [
-            'tournaments' => Tournament::with(['registrations.team'])->withCount('registrations')->latest()->paginate(15),
+            'tournaments' => Tournament::with(['organizer', 'registrations.team'])
+                ->withCount('registrations')
+                ->latest()
+                ->paginate(15),
         ]);
     }
 
@@ -82,6 +86,22 @@ class TournamentController extends Controller
         return back()->with('status', 'Turnamen berhasil dihapus.');
     }
 
+    public function approve(Tournament $tournament): RedirectResponse
+    {
+        abort_unless($tournament->approval_status === 'pending', 422, 'Pengajuan kompetisi ini tidak menunggu persetujuan.');
+        $tournament->update(['approval_status' => 'approved']);
+
+        return back()->with('status', 'Pengajuan kompetisi disetujui. Coach sekarang dapat mendaftarkan tim.');
+    }
+
+    public function reject(Tournament $tournament): RedirectResponse
+    {
+        abort_unless($tournament->approval_status === 'pending', 422, 'Pengajuan kompetisi ini tidak menunggu persetujuan.');
+        $tournament->update(['approval_status' => 'rejected']);
+
+        return back()->with('status', 'Pengajuan kompetisi ditolak.');
+    }
+
     private function validated(Request $request): array
     {
         return $request->validate([
@@ -91,7 +111,12 @@ class TournamentController extends Controller
             'format' => ['required', 'in:league,knockout'],
             'organizer_id' => ['nullable', 'integer', 'exists:users,id'],
             'broadcaster_ids' => ['sometimes', 'array'],
-            'broadcaster_ids.*' => ['required', 'integer', 'distinct', 'exists:users,id'],
+            'broadcaster_ids.*' => [
+                'required',
+                'integer',
+                'distinct',
+                Rule::exists('users', 'id')->where('role', 'broadcaster'),
+            ],
             'require_licensed_team' => ['sometimes', 'boolean'],
             'status' => ['required', 'in:upcoming,ongoing,completed'],
             'starts_at' => ['nullable', 'date'],
@@ -118,7 +143,11 @@ class TournamentController extends Controller
 
     private function broadcasters(): Collection
     {
-        return User::query()->whereKeyNot(auth()->id())->orderBy('name')->get();
+        return User::query()
+            ->where('role', 'broadcaster')
+            ->whereKeyNot(auth()->id())
+            ->orderBy('name')
+            ->get();
     }
 
     /**

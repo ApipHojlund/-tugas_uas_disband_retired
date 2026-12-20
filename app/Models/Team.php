@@ -55,4 +55,9 @@ class Team extends Model
     {
         return $this->hasMany(Standing::class);
     }
+
+    public function championships(): HasMany
+    {
+        return $this->hasMany(Tournament::class, 'champion_team_id');
+    }
 }

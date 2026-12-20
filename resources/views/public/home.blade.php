@@ -14,13 +14,14 @@
     </div>
 </section>
 
-<div class="mt-6 grid gap-6 xl:grid-cols-[210px_minmax(0,1fr)_290px]">
+<div class="mt-6 grid gap-6 xl:grid-cols-[210px_minmax(0,1fr)_290px]" data-live-scores-url="{{ route('live-scores') }}">
     <aside class="hidden space-y-5 xl:block">
         <section class="rounded-2xl border border-blue-100 bg-white p-5 shadow-sm">
             <h2 class="text-sm font-black uppercase tracking-wider text-slate-500">Jelajahi</h2>
             <nav class="mt-3 grid gap-1 text-sm font-bold">
                 <a href="{{ route('tournaments.index') }}" class="rounded-lg bg-blue-50 px-3 py-2.5 text-arena-800">Semua kompetisi</a>
                 <a href="{{ route('teams.index') }}" class="rounded-lg px-3 py-2.5 text-slate-600 transition hover:bg-slate-50 hover:text-arena-800">Direktori tim</a>
+                <a href="{{ route('livescore.index') }}" class="rounded-lg px-3 py-2.5 text-slate-600 transition hover:bg-slate-50 hover:text-arena-800">Livescore lengkap</a>
             </nav>
         </section>
 
@@ -48,18 +49,19 @@
                 <div>
                     <p class="text-xs font-black uppercase tracking-[.18em] text-red-600">Ikuti langsung</p>
                     <h2 class="mt-1 text-2xl font-black tracking-tight">Sedang berlangsung</h2>
+                    <p data-live-status aria-live="polite" class="mt-1 text-xs font-medium text-slate-500">Livescore diperbarui otomatis.</p>
                 </div>
                 <span class="rounded-full bg-red-50 px-3 py-1 text-xs font-black text-red-700">{{ $liveMatches->count() }} LIVE</span>
             </div>
             @forelse($liveMatches as $match)
-                <a href="{{ route('matches.show', $match) }}" class="mb-3 block overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-sm transition hover:border-arena-300 hover:shadow-md">
+                <a href="{{ route('matches.show', $match) }}" data-live-match-id="{{ $match->id }}" class="mb-3 block overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-sm transition hover:border-arena-300 hover:shadow-md">
                     <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-5">
                         <span class="truncate text-xs font-bold text-slate-500">{{ $match->tournament->name }} · {{ $match->round ?: 'Pertandingan' }}</span>
-                        <span class="inline-flex shrink-0 items-center gap-2 text-xs font-black uppercase text-red-600"><span class="size-2 animate-pulse rounded-full bg-red-500"></span>Live</span>
+                        <span class="inline-flex shrink-0 items-center gap-2 text-xs font-black uppercase text-red-600"><span class="size-2 animate-pulse rounded-full bg-red-500"></span><span data-live-minute>{{ $match->events_max_minute ?? 0 }}′ · Live</span></span>
                     </div>
                     <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-4 py-5 sm:px-5">
                         <span class="truncate text-right text-sm font-black sm:text-base">{{ $match->homeTeam->name }}</span>
-                        <span class="rounded-xl bg-slate-100 px-4 py-2 text-2xl font-black tabular-nums tracking-wider text-slate-950">{{ $match->home_score }} <span class="text-slate-400">:</span> {{ $match->away_score }}</span>
+                        <span class="rounded-xl bg-slate-100 px-4 py-2 text-2xl font-black tabular-nums tracking-wider text-slate-950"><span data-live-home-score>{{ $match->home_score }}</span> <span class="text-slate-400">:</span> <span data-live-away-score>{{ $match->away_score }}</span></span>
                         <span class="truncate text-sm font-black sm:text-base">{{ $match->awayTeam->name }}</span>
                     </div>
                     <div class="px-4 pb-4 text-center text-xs font-semibold capitalize text-slate-500 sm:px-5">{{ str_replace('_', ' ', $match->period ?: 'Pertandingan berjalan') }}</div>
